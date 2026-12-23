@@ -75,6 +75,7 @@ input, select, textarea, button { font-family: inherit; }
 .sync-btn-label{font-size:12px;font-weight:700;color:white;letter-spacing:0.2px}
 .sync-time{font-size:10px;color:rgba(255,255,255,0.6);font-weight:600}
 @keyframes spin{to{transform:rotate(360deg)}}
+@keyframes donutDraw{from{stroke-dasharray:0 var(--full-circ)}to{stroke-dasharray:var(--target-dash) var(--full-circ)}}
 
 .month-summary{display:flex;gap:8px;position:relative;z-index:1}
 .summary-pill{flex:1;cursor:pointer;transition:all .2s;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);border-radius:16px;padding:12px}
@@ -299,6 +300,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:0.5
     <button class="filter-pill" id="filter-transfer" onclick="triggerHaptic();setFilter('transfer')">Transfers</button>
   </div>
 
+  <div id="startingBanner" style="display:none;margin:14px 24px 0;padding:12px 16px;border-radius:14px;background:#fff7ed;color:#9a3412;font-size:13px;font-weight:700;text-align:center">⚠️ Starting balances not set yet for this month.</div>
   <div class="accounts-scroll" id="accountsScroll">
     <div class="loading-state" style="width:100%"><div class="loading-spinner"></div></div>
   </div>
@@ -548,6 +550,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:0.5
   </div>
 </div>
 
+<div class="modal-overlay" id="copyMonthModal" onclick="event.stopPropagation()"><div class="bottom-sheet" onclick="event.stopPropagation()" style="padding:28px 24px max(env(safe-area-inset-bottom,28px),28px)"><div style="font-size:32px;text-align:center;margin-bottom:12px">📅</div><div style="font-size:20px;font-weight:800;color:var(--text);text-align:center;margin-bottom:8px" id="copyMonthTitle">New Month!</div><div style="font-size:14px;font-weight:500;color:var(--muted);text-align:center;line-height:1.6;margin-bottom:24px" id="copyMonthDesc"></div><button onclick="triggerHaptic();confirmCopyMonth()" style="width:100%;background:linear-gradient(135deg,var(--blue),var(--blue2));border:none;border-radius:16px;color:white;font-size:16px;font-weight:800;padding:18px;cursor:pointer;margin-bottom:10px">Yes, Copy Balances</button><button onclick="triggerHaptic();document.getElementById('copyMonthModal').classList.remove('open')" style="width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:16px;color:var(--muted);font-size:15px;font-weight:700;padding:16px;cursor:pointer">Not Yet</button></div></div>
 <!-- SUCCESS -->
 <div class="success-overlay" id="successOverlay">
   <div class="success-circle"><svg viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
@@ -657,15 +660,23 @@ function updateSyncTime(){
   document.getElementById('syncTime').textContent=now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
 }
 
+let _reloading=false;
 function reloadDashboard(btnNode){
-  if(btnNode)btnNode.classList.add('spinning');
+  if(_reloading)return Promise.resolve(); _reloading=true;
+  if(btnNode){btnNode.classList.add('spinning');btnNode.disabled=true;}
   document.getElementById('accountsScroll').innerHTML='<div class="loading-state" style="width:100%"><div class="loading-spinner"></div></div>';
   document.getElementById('txList').innerHTML='<div class="loading-state"><div class="loading-spinner"></div></div>';
   yearlyDataLoaded=false;
-  return loadDashboard().finally(()=>{if(btnNode)btnNode.classList.remove('spinning');});
+  return loadDashboard().finally(()=>{_reloading=false;if(btnNode){btnNode.classList.remove('spinning');btnNode.disabled=false;}});
 }
 
-function renderDashboard(data){
+
+async function checkStartingBanner(){
+  const b=document.getElementById('startingBanner'); if(!b)return; b.style.display='none';
+  try{const d=await(await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'checkStartingBalances',month:currentMonth})})).json();
+  if(d.isEmpty)b.style.display='block';}catch(e){}
+}
+function renderDashboard(data){checkStartingBanner();
   // Summary — exclude transfers from BOTH income + expense totals
   let inc=0,exp=0;
   (data.transactions||[]).forEach(tx=>{
@@ -690,7 +701,7 @@ function renderDashboard(data){
     acctChange[tx.account]=(acctChange[tx.account]||0)+chg;
   });
 
-  document.getElementById('accountsScroll').innerHTML=(data.currentBalances||[]).map(a=>{
+  document.getElementById('accountsScroll').innerHTML=(data.currentBalances||[]).filter(a=>a.account!=='College').map(a=>{
     const val=getVal(a.balance),isNeg=val<0,cnt=txCount[a.account]||0;
     const chg=acctChange[a.account]||0;
     const chgHtml=chg!==0?`<div class="account-change ${chg>0?'pos':'neg'}">${chg>0?'▲':'▼'} $${fmt(Math.abs(chg))} this month</div>`:'';
@@ -859,7 +870,7 @@ function renderInsights(data){
       const dash=pct*CIRC;
       const color=CAT_COLORS[cat]||'#8e8e93';
       const catSafe=cat.replace(/'/g,"\\'");
-      svgPaths+=`<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="${color}" stroke-width="${SW}" stroke-dasharray="${dash} ${CIRC}" stroke-dashoffset="${-offset}" stroke-linecap="butt" style="cursor:pointer" onclick="triggerHaptic();openCatBreakdown('${catSafe}','${color}')"/>`;
+      svgPaths+=`<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="${color}" stroke-width="${SW}" stroke-dasharray="${dash} ${CIRC}" style="--target-dash:${dash};--full-circ:${CIRC};animation:donutDraw .8s ease both;cursor:pointer" stroke-dashoffset="${-offset}" stroke-linecap="butt" onclick="triggerHaptic();openCatBreakdown('${catSafe}','${color}')"/>`;
       offset+=dash;
       legendHtml+=`<div class="legend-item" onclick="triggerHaptic();openCatBreakdown('${catSafe}','${color}')"><div class="legend-dot" style="background:${color}"></div>${cat} <span style='color:var(--muted);font-size:11px'>$${fmt(amt)}</span></div>`;
     });
@@ -893,17 +904,14 @@ async function fetchMonthComparison(){
   const comparison=document.getElementById('comparisonText');
   if(!comparison)return;
   const idx=MONTHS.indexOf(currentMonth);
-  if(idx<=0){
-    comparison.textContent='No previous month data.';
-    document.getElementById('comparisonBadge').textContent='—';
-    return;
-  }
-  const prevMonth=MONTHS[idx-1];
+  const prevMonth=idx===0?'December':MONTHS[idx-1];
+  const prevYear=idx===0?currentYear-1:currentYear;
+  if(!API_BY_YEAR[prevYear]){comparison.textContent='No previous month data.';document.getElementById('comparisonBadge').textContent='—';return;}
   try{
     let prevData;
     if(prevMonth===currentMonth&&cachedData)prevData=cachedData;
     else{
-      const r=await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'getData',month:prevMonth})});
+      const r=await fetch(API_BY_YEAR[prevYear],{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'getData',month:prevMonth})});
       prevData=await r.json();
     }
     let prevExp=0;
@@ -933,7 +941,7 @@ async function fetchMonthComparison(){
 }
 
 async function fetchYearlyData(){
-  const upToIdx=new Date().getMonth();
+  const upToIdx=currentYear===new Date().getFullYear()?new Date().getMonth():11;
   const toFetch=MONTHS.slice(0,upToIdx+1);
   try{
     const results=await Promise.all(toFetch.map(m=>{
@@ -1054,7 +1062,7 @@ document.getElementById('date').addEventListener('change',updateLogLabel);
 
 function clearForm(){
   document.getElementById('transaction').value='';document.getElementById('note').value='';
-  document.getElementById('amount').value='';document.getElementById('date').value=localISODate;
+  document.getElementById('amount').value='';document.getElementById('date').value=(currentYear===_t.getFullYear()&&MONTHS.indexOf(currentMonth)===_t.getMonth())?localISODate:`${currentYear}-${String(MONTHS.indexOf(currentMonth)+1).padStart(2,'0')}-01`;
   document.getElementById('account').value=localStorage.getItem('lastAccount')||'';
   setType('expense');updateLogLabel();
 }
@@ -1070,7 +1078,7 @@ async function submitTransaction(){
   const btn=document.getElementById('submitBtn');
   btn.disabled=true;btn.classList.add('loading');
   try{
-    const res=await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)});
+    if(!API_BY_YEAR[d.getFullYear()]){showToast('Year not supported','error');btn.disabled=false;btn.classList.remove('loading');return;} const res=await fetch(API_BY_YEAR[d.getFullYear()],{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)});
     const json=await res.json();
     if(json.success){
       localStorage.setItem('lastAccount',account);
@@ -1079,7 +1087,7 @@ async function submitTransaction(){
       const o=document.getElementById('successOverlay');
       document.getElementById('successText').textContent='Logged!';
       o.classList.add('show');triggerHaptic();
-      if(txType==='income'&&parseFloat(payload.amount)>=25)launchConfetti();
+      if(txType==='income'&&parseFloat(payload.amount)>=25&&!isTransfer({transaction:payload.transaction,note:payload.note}))launchConfetti();
       setTimeout(()=>{o.classList.remove('show');reloadDashboard();},1500);
     }else showToast(json.error||'Something went wrong','error');
   }catch(e){showToast('Network error','error');}
@@ -1305,6 +1313,23 @@ function renderCashFlowChart(data, chartId, labelsId, showFull){
   }
 }
 
+
+async function checkNewMonth(){
+  const now=new Date(); if(currentYear!==now.getFullYear()||MONTHS.indexOf(currentMonth)!==now.getMonth()||now.getMonth()===0)return;
+  const lastMonth=MONTHS[now.getMonth()-1];
+  try{
+    const d1=await(await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'checkStartingBalances',month:currentMonth})})).json();
+    if(!d1.isEmpty)return;
+    const d2=await(await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'checkClosingBalances',month:lastMonth})})).json();
+    if(d2.hasData){document.getElementById('copyMonthDesc').textContent=`Copy ${lastMonth}'s closing balances as ${currentMonth}'s starting balances?`;document.getElementById('copyMonthModal').classList.add('open');}
+  }catch(e){}
+}
+async function confirmCopyMonth(){
+  document.getElementById('copyMonthModal').classList.remove('open');
+  const lastMonth=MONTHS[MONTHS.indexOf(currentMonth)-1];
+  try{const d=await(await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'copyClosingToStarting',fromMonth:lastMonth,toMonth:currentMonth})})).json();
+  if(d.success){showToast('✅ Starting balances copied!');reloadDashboard();}else showToast(d.error||'Copy failed','error');}catch(e){showToast('Network error','error');}
+}
 function showToast(msg,type){
   const t=document.getElementById('toast');t.textContent=msg;
   t.className='toast'+(type==='error'?' error':'');
@@ -1313,7 +1338,7 @@ function showToast(msg,type){
   setTimeout(()=>t.classList.remove('show'),3000);
 }
 
-loadDashboard();
+loadDashboard().then(()=>checkNewMonth());
 
 document.addEventListener('DOMContentLoaded',()=>{
   setFilter('all');
