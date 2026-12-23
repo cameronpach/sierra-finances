@@ -951,14 +951,15 @@ function closeModals(e){if(e.target.classList.contains('modal-overlay'))e.target
 function closeTxSheet(){document.getElementById('txActionModal').classList.remove('open');}
 function closeEdit(){document.getElementById('editOverlay').classList.remove('open');editingIdx=null;}
 
+let expandedYear=null;
 function openMonthModal(){
-  document.getElementById('monthList').innerHTML=[2026,2027].map(y=>`<button class="month-option ${y===currentYear?'selected':''}" onclick="triggerHaptic();selectYear(${y})">${y}${y===currentYear?' <span style="color:var(--blue)">✓</span>':''}</button>`).join('')+MONTHS.map(m=>`<button class="month-option ${m===currentMonth?'selected':''}" onclick="triggerHaptic();selectMonth('${m}')">${m} ${currentYear}${m===currentMonth?' <span style="color:var(--blue)">✓</span>':''}</button>`).join('');
+  if(expandedYear===null)expandedYear=currentYear;
+  document.getElementById('monthList').innerHTML=[2026,2027].map(y=>`<button class="month-option ${y===currentYear?'selected':''}" style="display:flex;justify-content:space-between;align-items:center" onclick="triggerHaptic();toggleYear(${y})"><span>${y}${y===currentYear?' <span style="color:var(--blue)">✓</span>':''}</span><span style="transition:transform .2s;transform:rotate(${expandedYear===y?180:0}deg)">⌄</span></button>${expandedYear===y?MONTHS.map(m=>`<button class="month-option ${y===currentYear&&m===currentMonth?'selected':''}" style="padding-left:36px" onclick="triggerHaptic();selectMonth('${m}',${y})">${m} ${y}${y===currentYear&&m===currentMonth?' <span style="color:var(--blue)">✓</span>':''}</button>`).join(''):''}`).join('');
   document.getElementById('monthModal').classList.add('open');
 }
-
-function selectYear(y){currentYear=y;openMonthModal();}
-function selectMonth(m){
-  currentMonth=m;
+function toggleYear(y){expandedYear=expandedYear===y?null:y;openMonthModal();}
+function selectMonth(m,y){
+  currentMonth=m;currentYear=y;expandedYear=y;
   ['selectedMonthLabel','insightsSelectorLabel'].forEach(id=>document.getElementById(id).textContent=m+' '+currentYear);document.getElementById('ytdTitle').textContent='Total '+currentYear+' Spending';
   document.getElementById('insightsMonthLabel').textContent='Overview for '+m+' '+currentYear;
   document.getElementById('monthModal').classList.remove('open');
@@ -1067,10 +1068,7 @@ async function submitTransaction(){
 }
 
 // CUSTOM EMOJI — persisted via localStorage
-function accountEmoji(acct){
-  const custom=JSON.parse(localStorage.getItem('acctEmojis')||'{}');
-  return custom[acct]||ACCT_ICONS[acct]||'💼';
-}
+function accountEmoji(acct){return ACCT_ICONS[acct]||'💳';}
 
 function openAccountDetail(acct){
   if(!cachedData)return;
@@ -1101,32 +1099,6 @@ function openAccountDetail(acct){
       </div>`;
     }).join('')}
   document.getElementById('acctDetailModal').classList.add('open');
-}
-
-// CUSTOM EMOJI PICKER — long press account card
-let pressTimer=null;
-document.addEventListener('touchstart',e=>{
-  const card=e.target.closest('.account-card');
-  if(!card)return;
-  pressTimer=setTimeout(()=>{
-    const acct=card.querySelector('.account-name').textContent;
-    const emojis=['🏦','💰','💳','🚨','📱','🍎','💵','🎯','🏆','⭐','🔥','💎','🌟','🎉','🌴'];
-    const picker=document.createElement('div');
-    picker.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--card);border-radius:20px;padding:20px;z-index:999;box-shadow:0 20px 60px rgba(0,0,0,0.4);width:280px';
-    picker.innerHTML=`<div style="font-size:15px;font-weight:800;text-align:center;margin-bottom:14px;color:var(--text)">Pick icon for ${acct}</div><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">${emojis.map(e=>`<button onclick="saveEmoji('${acct}','${e}',this.closest('[style]'))" style="font-size:24px;width:44px;height:44px;border:none;background:var(--input-bg);border-radius:10px;cursor:pointer">${e}</button>`).join('')}</div><button onclick="this.closest('[style]').remove()" style="width:100%;margin-top:14px;background:var(--input-bg);border:none;border-radius:12px;padding:12px;font-size:14px;font-weight:700;color:var(--muted);cursor:pointer">Cancel</button>`;
-    document.body.appendChild(picker);
-    triggerHaptic();
-  },600);
-},{passive:true});
-document.addEventListener('touchend',()=>{clearTimeout(pressTimer);},{passive:true});
-
-function saveEmoji(acct,emoji,el){
-  const custom=JSON.parse(localStorage.getItem('acctEmojis')||'{}');
-  custom[acct]=emoji;
-  localStorage.setItem('acctEmojis',JSON.stringify(custom));
-  el.remove();
-  if(cachedData)renderDashboard(cachedData);
-  showToast('Icon updated!');
 }
 
 // ANIMATED BALANCE COUNTER
