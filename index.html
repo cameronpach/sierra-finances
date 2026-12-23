@@ -253,8 +253,24 @@ textarea.soft-input{resize:none;height:80px}
 
 input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:0.5}
 @media(prefers-color-scheme:dark){input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(1)}}
+.edit-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:300;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(5px)}
+.edit-overlay.open{display:flex}
+.edit-sheet{background:var(--card);border-radius:28px 28px 0 0;padding:20px 24px max(env(safe-area-inset-bottom,24px),24px);width:100%;max-width:430px;animation:slideUp .35s cubic-bezier(.34,1.56,.64,1);max-height:92dvh;overflow-y:auto;box-shadow:0 -10px 40px rgba(0,0,0,.15)}
+.edit-title{font-size:18px;font-weight:700;color:var(--text);margin-bottom:20px;text-align:center}
+.edit-btns{display:flex;gap:10px;margin-top:16px}
+.edit-save{flex:1;background:linear-gradient(135deg,var(--blue),var(--blue2));border:none;border-radius:16px;color:white;font-size:16px;font-weight:700;padding:16px;cursor:pointer}
+.edit-cancel-btn{background:var(--input-bg);border:1px solid var(--border);border-radius:16px;color:var(--muted);font-size:15px;font-weight:700;padding:16px 20px;cursor:pointer}
 </style>
-</head>
+<style>
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.skeleton{border-radius:20px;background:linear-gradient(90deg,var(--card) 25%,var(--input-bg) 50%,var(--card) 75%);background-size:200% 100%;animation:shimmer 1.2s infinite}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.page.active{animation:fadeSlide .35s ease both}
+.nav-btn.active{background:rgba(219,39,119,.14);color:var(--blue)}
+.search-wrap:focus-within{box-shadow:0 0 0 3px rgba(219,39,119,.25)}
+.bar{transition:height .7s cubic-bezier(.34,1.56,.64,1)}
+.empty-state button{background:linear-gradient(135deg,#db2777,#f43f5e);color:white;border:none;border-radius:999px;padding:12px 22px;font-weight:800;cursor:pointer;margin-top:14px}
+</style></head>
 <body>
 
 <div class="ptr-container" id="ptrContainer"><div class="ptr-spinner"></div></div>
@@ -289,7 +305,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:0.5
   <div class="search-wrap">
     <div class="search-inner">
       <div class="search-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35" stroke-linecap="round"/></svg></div>
-      <input class="search-input" type="text" id="searchInput" placeholder="Search transactions..." oninput="filterTransactions()" autocomplete="off">
+      <input class="search-input" type="text" id="searchInput" placeholder="Search transactions..." oninput="document.getElementById('searchClear').style.display=this.value?'block':'none';filterTransactions()" autocomplete="off"><button id="searchClear" onclick="document.getElementById('searchInput').value='';filterTransactions();this.style.display='none'" style="display:none;background:none;border:none;color:var(--muted);font-size:20px;padding:0 14px;cursor:pointer">×</button>
     </div>
   </div>
 
@@ -664,8 +680,8 @@ let _reloading=false;
 function reloadDashboard(btnNode){
   if(_reloading)return Promise.resolve(); _reloading=true;
   if(btnNode){btnNode.classList.add('spinning');btnNode.disabled=true;}
-  document.getElementById('accountsScroll').innerHTML='<div class="loading-state" style="width:100%"><div class="loading-spinner"></div></div>';
-  document.getElementById('txList').innerHTML='<div class="loading-state"><div class="loading-spinner"></div></div>';
+  document.getElementById('accountsScroll').innerHTML=Array(4).fill('<div class="skeleton" style="min-width:145px;height:150px"></div>').join('');
+  document.getElementById('txList').innerHTML=Array(3).fill('<div class="skeleton" style="height:72px;margin:12px 24px"></div>').join('');
   yearlyDataLoaded=false;
   return loadDashboard().finally(()=>{_reloading=false;if(btnNode){btnNode.classList.remove('spinning');btnNode.disabled=false;}});
 }
@@ -771,7 +787,7 @@ function filterTransactions(){
 function renderTransactions(txs){
   const txList=document.getElementById('txList');
   if(!txs.length){
-    txList.innerHTML=`<div class="empty-state"><div class="e-icon">📭</div><h3>No Transactions</h3><p>Nothing found for this filter in ${currentMonth}.</p></div>`;
+    txList.innerHTML=`<div class="empty-state"><div class="e-icon">📭</div><h3>No Transactions</h3><p>Nothing found for this filter in ${currentMonth}.</p><button onclick="openLogModal()">+ Log Transaction</button></div>`;
     return;
   }
   const groups={};
