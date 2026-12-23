@@ -723,7 +723,7 @@ function renderDashboard(data){checkStartingBanner();
     acctChange[tx.account]=(acctChange[tx.account]||0)+chg;
   });
 
-  document.getElementById('accountsScroll').innerHTML=(data.currentBalances||[]).filter(a=>a.account!=='College').map(a=>{
+  document.getElementById('accountsScroll').innerHTML=[...(data.currentBalances||[])].filter(a=>a.account!=='College').sort((a,b)=>{const p=['Credit Card', 'Checking', 'Savings'];const ia=p.indexOf(a.account),ib=p.indexOf(b.account);return (ia<0?99:ia)-(ib<0?99:ib);}).map(a=>{
     const val=getVal(a.balance),isNeg=val<0,cnt=txCount[a.account]||0;
     const chg=acctChange[a.account]||0;
     const chgHtml=chg!==0?`<div class="account-change ${chg>0?'pos':'neg'}">${chg>0?'▲':'▼'} $${fmt(Math.abs(chg))} this month</div>`:'';
@@ -1032,8 +1032,8 @@ function openTxSheet(idx){
 }
 
 function openEditFromSheet(){
-  closeTxSheet();
   editingIdx=selectedTxIdx;
+  document.getElementById('txActionModal').classList.remove('open');
   const tx=cachedData.transactions[editingIdx];
   document.getElementById('editDate').value=toInputDate(tx.date);
   document.getElementById('editAccount').value=tx.account||'Savings';
