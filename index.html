@@ -218,7 +218,7 @@ textarea.soft-input{resize:none;height:80px}
 .spinner svg{width:22px;height:22px;animation:spin 0.8s linear infinite}
 .clear-btn{background:var(--input-bg);border:1px solid var(--border);border-radius:18px;color:var(--muted);font-size:15px;font-weight:700;padding:18px 20px;cursor:pointer}
 
-.month-option{padding:18px 24px;font-size:17px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);width:100%;background:none;border-left:none;border-right:none;border-top:none;color:var(--text)}
+.month-option{padding:12px 24px;font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);width:100%;background:none;border-left:none;border-right:none;border-top:none;color:var(--text)}
 .month-option:active{background:var(--bg)}
 .month-option.selected{color:var(--blue);font-weight:800}
 
@@ -440,7 +440,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:0.5
   <div class="bottom-sheet" onclick="event.stopPropagation()">
     <div class="modal-handle"></div>
     <div class="modal-title">Select Month</div>
-    <div id="monthList"></div>
+    <div id="monthList" style="max-height:calc(88dvh - 70px);overflow-y:auto"></div>
   </div>
 </div>
 
