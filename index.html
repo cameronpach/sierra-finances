@@ -431,10 +431,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:0.5
       <div class="field"><label>Date</label><input type="date" id="date" class="soft-input"/></div>
       <div class="field">
         <label>Account</label>
-        <select id="account" class="soft-input">
-          <option value="">Select account...</option>
-          <option>Savings</option><option>Checking</option><option>Car</option><option>Phone</option><option>Gas</option><option>Credit Card</option>
-        </select>
+        <select id="account" class="soft-input"><option>Credit Card</option><option>Checking</option><option>Savings</option><option>Car</option><option>Phone</option><option>Gas</option></select>
       </div>
       <div class="field"><label>Transaction</label><input type="text" id="transaction" class="soft-input" placeholder="e.g. Uber, Target, Costco" autocomplete="off"/></div>
       <div class="field"><label>Note</label><textarea id="note" class="soft-input" placeholder="Optional description..."></textarea></div>
@@ -506,9 +503,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:0.5
       <div class="field"><label>Date</label><input type="date" id="editDate" class="soft-input"/></div>
       <div class="field">
         <label>Account</label>
-        <select id="editAccount" class="soft-input">
-          <option>Savings</option><option>Checking</option><option>Car</option><option>Phone</option><option>Gas</option><option>Credit Card</option>
-        </select>
+        <select id="editAccount" class="soft-input"><option>Credit Card</option><option>Checking</option><option>Savings</option><option>Car</option><option>Phone</option><option>Gas</option></select>
       </div>
       <div class="field"><label>Transaction</label><input type="text" id="editTransaction" class="soft-input" autocomplete="off"/></div>
       <div class="field"><label>Note</label><textarea id="editNote" class="soft-input"></textarea></div>
@@ -1199,7 +1194,7 @@ if(!document.getElementById('confettiStyle')){
 // NET WORTH
 function renderNetWorth(data){
   let nw=0;
-  (data.currentBalances||[]).forEach(a=>{
+  [...(data.currentBalances||[])].sort((a,b)=>{const p=['Credit Card', 'Checking', 'Savings'];const ia=p.indexOf(a.account),ib=p.indexOf(b.account);return (ia<0?99:ia)-(ib<0?99:ib);}).forEach(a=>{
     const v=getVal(a.balance);
     if(a.account==='Discover CC' || a.account==='Credit Card')nw-=Math.abs(v);
     else nw+=v;
