@@ -356,7 +356,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:0.5
   </div>
   
   <div class="ytd-header">
-    <span class="ytd-title">Total 2026 Spending</span>
+    <span class="ytd-title" id="ytdTitle">Total 2026 Spending</span>
     <span class="ytd-amt" id="ytdTotalAmount">...</span>
   </div>
   <div class="bar-chart-card">
@@ -555,7 +555,9 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:0.5
 <div class="toast" id="toast"></div>
 
 <script>
-const API = "https://script.google.com/macros/s/AKfycbwHTrbRXKwTVAxCuelsalTPyzGrlWMHym04eC3A_bB7VioVdvwkcu_ZMGlygW5bicCtmA/exec";
+const API_BY_YEAR={2026:"https://script.google.com/macros/s/AKfycbwHTrbRXKwTVAxCuelsalTPyzGrlWMHym04eC3A_bB7VioVdvwkcu_ZMGlygW5bicCtmA/exec",2027:"https://script.google.com/macros/s/AKfycby06DiZ6oLCs2ZqTxizeRjYTs5lhRKIuR39HUpVuOdKfJqhNKVlP6uIEHj2RUj54c4dEA/exec"};
+let currentYear=new Date().getFullYear()>=2027?2027:2026;
+function apiUrl(){return API_BY_YEAR[currentYear];}
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const ACCT_COLORS = {"Savings":"#db2777","Checking":"#f43f5e","Car":"#06b6d4","Phone":"#10b981","Gas":"#f59e0b","Credit Card":"#4c0519"};
 const ACCT_ICONS = {"Savings":"💰","Checking":"🏦","Car":"🚗","Phone":"📱","Gas":"⛽","Credit Card":"💳"};
@@ -587,9 +589,9 @@ document.addEventListener('touchend',()=>{if(pullDist>70){ptrEl.style.height='60
 // INIT
 const hr=new Date().getHours();
 document.getElementById('timeLabel').textContent=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
-document.getElementById('selectedMonthLabel').textContent=currentMonth;
-document.getElementById('insightsSelectorLabel').textContent=currentMonth;
-document.getElementById('insightsMonthLabel').textContent='Overview for '+currentMonth;
+document.getElementById('selectedMonthLabel').textContent=currentMonth+' '+currentYear;document.getElementById('ytdTitle').textContent='Total '+currentYear+' Spending';
+document.getElementById('insightsSelectorLabel').textContent=currentMonth+' '+currentYear;
+document.getElementById('insightsMonthLabel').textContent='Overview for '+currentMonth+' '+currentYear;
 document.getElementById('date').value=localISODate;
 updateLogLabel();
 const lastAcct=localStorage.getItem('lastAccount');
@@ -639,7 +641,7 @@ function toInputDate(raw){
 
 async function loadDashboard(){
   try{
-    const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'getData',month:currentMonth})});
+    const res=await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'getData',month:currentMonth})});
     const data=await res.json();
     if(data.error){showToast(data.error,'error');return;}
     cachedData=data;
@@ -802,7 +804,7 @@ function getCat(emoji){
 }
 
 function renderInsights(data){
-  document.getElementById('insightsMonthLabel').textContent='Overview for '+currentMonth;
+  document.getElementById('insightsMonthLabel').textContent='Overview for '+currentMonth+' '+currentYear;
   renderNetWorth(data);
   const spent={};
   let monthTotal=0;
@@ -882,7 +884,7 @@ async function fetchMonthComparison(){
     let prevData;
     if(prevMonth===currentMonth&&cachedData)prevData=cachedData;
     else{
-      const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'getData',month:prevMonth})});
+      const r=await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'getData',month:prevMonth})});
       prevData=await r.json();
     }
     let prevExp=0;
@@ -917,7 +919,7 @@ async function fetchYearlyData(){
   try{
     const results=await Promise.all(toFetch.map(m=>{
       if(m===currentMonth&&cachedData)return Promise.resolve(cachedData);
-      return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'getData',month:m})}).then(r=>r.json());
+      return fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'getData',month:m})}).then(r=>r.json());
     }));
     yearlyDataLoaded=true;
     let grandTotal=0,maxVal=0;
@@ -950,14 +952,15 @@ function closeTxSheet(){document.getElementById('txActionModal').classList.remov
 function closeEdit(){document.getElementById('editOverlay').classList.remove('open');editingIdx=null;}
 
 function openMonthModal(){
-  document.getElementById('monthList').innerHTML=MONTHS.map(m=>`<button class="month-option ${m===currentMonth?'selected':''}" onclick="triggerHaptic();selectMonth('${m}')">${m} 2026${m===currentMonth?' <span style="color:var(--blue)">✓</span>':''}</button>`).join('');
+  document.getElementById('monthList').innerHTML=[2026,2027].map(y=>`<button class="month-option ${y===currentYear?'selected':''}" onclick="triggerHaptic();selectYear(${y})">${y}${y===currentYear?' <span style="color:var(--blue)">✓</span>':''}</button>`).join('')+MONTHS.map(m=>`<button class="month-option ${m===currentMonth?'selected':''}" onclick="triggerHaptic();selectMonth('${m}')">${m} ${currentYear}${m===currentMonth?' <span style="color:var(--blue)">✓</span>':''}</button>`).join('');
   document.getElementById('monthModal').classList.add('open');
 }
 
+function selectYear(y){currentYear=y;openMonthModal();}
 function selectMonth(m){
   currentMonth=m;
-  ['selectedMonthLabel','insightsSelectorLabel'].forEach(id=>document.getElementById(id).textContent=m);
-  document.getElementById('insightsMonthLabel').textContent='Overview for '+m;
+  ['selectedMonthLabel','insightsSelectorLabel'].forEach(id=>document.getElementById(id).textContent=m+' '+currentYear);document.getElementById('ytdTitle').textContent='Total '+currentYear+' Spending';
+  document.getElementById('insightsMonthLabel').textContent='Overview for '+m+' '+currentYear;
   document.getElementById('monthModal').classList.remove('open');
   cachedData=null;yearlyDataLoaded=false;reloadDashboard();
 }
@@ -1000,7 +1003,7 @@ async function saveEdit(){
   const d=new Date(dateVal+'T00:00:00');
   const fd=`${d.getMonth()+1}/${d.getDate()}/${String(d.getFullYear()).slice(2)}`;
   try{
-    const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'editRow',month:currentMonth,rowIndex:editingIdx,date:fd,account,transaction,note,type:editTxType==='expense'?'Expense':'Income',amount:parseFloat(amount).toFixed(2)})});
+    const res=await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'editRow',month:currentMonth,rowIndex:editingIdx,date:fd,account,transaction,note,type:editTxType==='expense'?'Expense':'Income',amount:parseFloat(amount).toFixed(2)})});
     const json=await res.json();
     if(json.success){closeEdit();cachedData=null;yearlyDataLoaded=false;reloadDashboard();showToast('✅ Transaction updated!');}
     else showToast(json.error||'Error','error');
@@ -1011,7 +1014,7 @@ async function confirmDelete(){
   closeTxSheet();
   if(!confirm('Delete this transaction?'))return;
   try{
-    const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'deleteRow',month:currentMonth,rowIndex:selectedTxIdx})});
+    const res=await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'deleteRow',month:currentMonth,rowIndex:selectedTxIdx})});
     const json=await res.json();
     if(json.success){
       cachedData.transactions.splice(selectedTxIdx,1);
@@ -1047,7 +1050,7 @@ async function submitTransaction(){
   const btn=document.getElementById('submitBtn');
   btn.disabled=true;btn.classList.add('loading');
   try{
-    const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)});
+    const res=await fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)});
     const json=await res.json();
     if(json.success){
       localStorage.setItem('lastAccount',account);
